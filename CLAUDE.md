@@ -29,7 +29,8 @@ Customer-facing pages, online payments, emails, barcode scanning, printed receip
 - **Database:** **PostgreSQL hosted on Supabase** (online project `ruby_store`, no local database). The backend connects with **`@supabase/supabase-js`** using `SUPABASE_URL` + `SUPABASE_SECRET_KEY` (no `DATABASE_URL`). The secret key bypasses Row Level Security: it lives only in `backend/.env` and is never sent to the frontend. The frontend never talks to Supabase directly, so the publishable key is not used.
 - **Multi-step writes** (e.g. a sale: insert sale + items, reduce stock, log stock movement) must be atomic: write them as Postgres functions in a migration and call them with `supabase.rpc()`. Reports that need joins/aggregates also go in SQL views or functions.
 - **Schema changes** go through SQL migrations (applied via the Supabase connector or dashboard), never ad-hoc table edits.
-- **Auth:** admin email + password; JWT in httpOnly cookies; bcrypt hashing.
+- **Auth:** **Supabase Auth** stores the admin's email + password and sends password-reset emails. The frontend never calls Supabase: it posts to the Express backend, which signs in with Supabase and keeps the session in **httpOnly cookies**. No public sign-up (no "Create Account"); the admin user is created once in the Supabase dashboard. "Remember me" = stay logged in 30 days; unchecked = session cookie that ends when the browser closes.
+- **Branding:** the store is **Ruby's Sari-Sari Store** (tagline "Bili na! Sulit pa!"), red and gold theme. Logo and background photo are image files the user supplies in `frontend/src/assets/`.
 - **Money:** store amounts as integer cents (or `NUMERIC`), never floats.
 
 ---
@@ -46,6 +47,11 @@ Customer-facing pages, online payments, emails, barcode scanning, printed receip
 ---
 
 ## Rules
+
+### Workflow: clarify first, approve designs before building
+1. **Ask for clarification before building.** Before starting any feature or change, ask the user about anything unclear (scope, fields, behaviour, edge cases) and confirm the plan. Do not write code until the open questions are answered.
+2. **Frontend: mockup first, then wait for approval.** Before writing any React page, component or styling, make a **mockup** (a visual preview of the screen layout and content) and show it to the user. Ask for approval and do not build the real UI until the user approves it. If the user asks for changes, revise the mockup and ask again.
+3. The approved mockup is the reference for the implementation; any later visual change goes back through a mockup and approval.
 
 ### General
 1. Ask before adding a major dependency, changing the architecture, or deleting files.
@@ -134,6 +140,9 @@ cd backend && npm install && npm run dev
 
 # Frontend: http://localhost:5173 (proxies /api to the backend)
 cd frontend && npm install && npm run dev
+
+# Give an existing Supabase Auth user the admin role (run in backend/)
+npm run make-admin -- owner@example.com
 
 # Tests / lint (run inside each folder)
 npm test
