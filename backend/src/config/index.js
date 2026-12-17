@@ -28,7 +28,7 @@ export const config = {
   // Public address of the frontend; used for links in emails (password reset).
   appUrl: env.APP_URL.replace(/\/+$/, ''),
   supabase: {
-    url: env.SUPABASE_URL || null,
+    url: env.SUPABASE_URL ? env.SUPABASE_URL.replace(/\/+$/, '') : null,
     secretKey: env.SUPABASE_SECRET_KEY || null,
   },
 };

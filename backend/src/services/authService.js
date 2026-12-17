@@ -45,13 +45,68 @@ export async function login(email, password) {
   return { session: data.session, user: toPublicUser(data.user) };
 }
 
+// Only asymmetric algorithms are accepted, so access tokens are always
+// verified locally against the project's public keys (JWKS). Tokens claiming
+// HS256 or "none" are rejected outright instead of being sent to Supabase.
+const ALLOWED_ALGORITHMS = new Set(['ES256', 'RS256', 'EdDSA']);
+const EXPECTED_AUDIENCE = 'authenticated';
+
+function readAlgorithm(token) {
+  try {
+    const header = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString('utf8'));
+    return typeof header.alg === 'string' ? header.alg : null;
+  } catch {
+    return null;
+  }
+}
+
+function hasExpectedAudience(aud) {
+  return Array.isArray(aud) ? aud.includes(EXPECTED_AUDIENCE) : aud === EXPECTED_AUDIENCE;
+}
+
+// Verifies a Supabase access token without a call to Supabase Auth:
+// signature (public key from the cached JWKS), expiry, algorithm, issuer,
+// audience and role. Returns a user-like object, or null if the token is
+// not valid.
+export async function verifyAccessToken(token) {
+  if (!ALLOWED_ALGORITHMS.has(readAlgorithm(token))) return null;
+
+  let result;
+  try {
+    result = await db().auth.getClaims(token);
+  } catch {
+    // e.g. the JWKS could not be downloaded
+    throw serviceUnavailable();
+  }
+
+  const { data, error } = result;
+  if (error || !data?.claims) {
+    if (error && isServiceError(error) && error.name !== 'AuthInvalidJwtError') {
+      throw serviceUnavailable();
+    }
+    return null;
+  }
+
+  const { claims, header } = data;
+  const now = Math.floor(Date.now() / 1000);
+  const valid =
+    ALLOWED_ALGORITHMS.has(header?.alg) &&
+    claims.iss === `${config.supabase.url}/auth/v1` &&
+    hasExpectedAudience(claims.aud) &&
+    claims.role === 'authenticated' &&
+    typeof claims.sub === 'string' &&
+    (claims.nbf === undefined || claims.nbf <= now);
+
+  if (!valid) return null;
+  return { id: claims.sub, email: claims.email, app_metadata: claims.app_metadata ?? {} };
+}
+
 // Resolves the user from the session cookies. Returns { user, session } where
 // session is set only when the tokens were refreshed, or null if not logged in.
 export async function getSessionUser({ accessToken, refreshToken }) {
   if (accessToken) {
-    const { data, error } = await db().auth.getUser(accessToken);
-    if (!error && data.user) return { user: data.user, session: null };
-    if (error && isServiceError(error)) throw serviceUnavailable();
+    const user = await verifyAccessToken(accessToken);
+    if (user) return { user, session: null };
   }
 
   if (!refreshToken) return null;
