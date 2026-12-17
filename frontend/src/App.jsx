@@ -6,6 +6,7 @@ import DashboardPage from './pages/DashboardPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import ProductsPage from './pages/ProductsPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
           <Route index element={<DashboardPage />} />
+          <Route path="products" element={<ProductsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

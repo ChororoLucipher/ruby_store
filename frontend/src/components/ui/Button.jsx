@@ -8,6 +8,7 @@ export default function Button({
   variant = 'primary',
   loading = false,
   disabled = false,
+  fullWidth = true,
   className = '',
   children,
   ...props
@@ -17,7 +18,7 @@ export default function Button({
       {...props}
       disabled={loading || disabled}
       aria-busy={loading || undefined}
-      className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-base font-semibold transition focus-visible:ring-4 focus-visible:ring-ruby-600/30 focus-visible:outline-none disabled:cursor-wait disabled:opacity-75 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-semibold transition focus-visible:ring-4 focus-visible:ring-ruby-600/30 focus-visible:outline-none disabled:cursor-wait disabled:opacity-75 ${fullWidth ? 'w-full' : ''} ${VARIANTS[variant]} ${className}`}
     >
       {loading && (
         <span
