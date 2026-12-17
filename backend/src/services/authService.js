@@ -101,6 +101,22 @@ export async function verifyAccessToken(token) {
   return { id: claims.sub, email: claims.email, app_metadata: claims.app_metadata ?? {} };
 }
 
+// When the access token expires, the pages send several requests at once with
+// the same refresh token. They share one renewal while it is running, instead
+// of each asking Supabase Auth for new tokens.
+const pendingRefreshes = new Map();
+
+function refreshOnce(refreshToken) {
+  let pending = pendingRefreshes.get(refreshToken);
+  if (!pending) {
+    pending = createAuthClient()
+      .auth.refreshSession({ refresh_token: refreshToken })
+      .finally(() => pendingRefreshes.delete(refreshToken));
+    pendingRefreshes.set(refreshToken, pending);
+  }
+  return pending;
+}
+
 // Resolves the user from the session cookies. Returns { user, session } where
 // session is set only when the tokens were refreshed, or null if not logged in.
 export async function getSessionUser({ accessToken, refreshToken }) {
@@ -111,9 +127,7 @@ export async function getSessionUser({ accessToken, refreshToken }) {
 
   if (!refreshToken) return null;
 
-  const { data, error } = await createAuthClient().auth.refreshSession({
-    refresh_token: refreshToken,
-  });
+  const { data, error } = await refreshOnce(refreshToken);
   if (error) {
     if (isServiceError(error)) throw serviceUnavailable();
     return null;

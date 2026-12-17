@@ -19,3 +19,18 @@ export async function listCustomers() {
   const data = await apiRequest('/customers');
   return data.customers;
 }
+
+// Totals, sales per day, payment methods and best sellers for from..to.
+export function getSalesReport(from, to) {
+  return apiRequest(`/sales/report?${new URLSearchParams({ from, to })}`);
+}
+
+// One page (50) of sales: { sales, total, hasMore }. Empty filters are left out.
+export function getSalesHistory({ from, to, search, method, status, offset = 0 }) {
+  const query = Object.fromEntries(
+    Object.entries({ from, to, search, method, status, offset }).filter(
+      ([, value]) => value !== '' && value !== undefined && value !== null,
+    ),
+  );
+  return apiRequest(`/sales/history?${new URLSearchParams(query)}`);
+}

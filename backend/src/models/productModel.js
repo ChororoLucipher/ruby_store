@@ -53,22 +53,34 @@ export async function listCategories() {
 }
 
 // Payload fields match the create_product / update_product SQL functions.
-export async function createProduct(payload) {
-  return unwrap(await db().rpc('create_product', payload));
+// Both return the saved product with its sizes, in one database call.
+async function saveAndReturn(functionName, payload) {
+  return unwrap(
+    await db()
+      .rpc(functionName, payload)
+      .select(PRODUCT_COLUMNS)
+      .order('sort_order', { referencedTable: 'product_variants' })
+      .single(),
+  );
 }
 
-export async function updateProduct(payload) {
-  return unwrap(await db().rpc('update_product', payload));
+export function createProduct(payload) {
+  return saveAndReturn('create_product_returning', payload);
 }
 
-// Returns the number of rows changed (0 when the product doesn't exist).
+export function updateProduct(payload) {
+  return saveAndReturn('update_product_returning', payload);
+}
+
+// Returns the updated product, or null when it doesn't exist.
 export async function setArchived(id, archived) {
-  const rows = unwrap(
+  return unwrap(
     await db()
       .from('products')
       .update({ archived_at: archived ? new Date().toISOString() : null })
       .eq('id', id)
-      .select('id'),
+      .select(PRODUCT_COLUMNS)
+      .order('sort_order', { referencedTable: 'product_variants' })
+      .maybeSingle(),
   );
-  return rows.length;
 }

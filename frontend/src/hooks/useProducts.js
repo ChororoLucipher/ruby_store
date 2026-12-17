@@ -1,47 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import * as productService from '../services/productService.js';
+import useLoader from './useLoader.js';
 
-// Loads products for the given filters and categories; reload() refetches both.
-export default function useProducts({ search, categoryId, showArchived }) {
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [status, setStatus] = useState('loading'); // loading | ready | error
-  const [error, setError] = useState(null);
-  const [version, setVersion] = useState(0);
+// Every product (archived included) is loaded once and filtered on screen.
+const loadProducts = () => productService.listProducts({ archived: 'include' });
 
-  // After an error, show the loading state again while retrying.
+// All products and categories. reload() refetches both.
+export default function useProducts() {
+  const products = useLoader(loadProducts, 0, 'products');
+  const categories = useLoader(productService.listCategories, 0, 'categories');
+  const reloadProducts = products.reload;
+  const reloadCategories = categories.reload;
+
   const reload = useCallback(() => {
-    setStatus((current) => (current === 'error' ? 'loading' : current));
-    setVersion((value) => value + 1);
-  }, []);
+    reloadProducts();
+    reloadCategories();
+  }, [reloadProducts, reloadCategories]);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      productService.listProducts({
-        search,
-        categoryId,
-        archived: showArchived ? 'include' : 'exclude',
-      }),
-      productService.listCategories(),
-    ])
-      .then(([productList, categoryList]) => {
-        if (cancelled) return;
-        setProducts(productList);
-        setCategories(categoryList);
-        setError(null);
-        setStatus('ready');
-      })
-      .catch((loadError) => {
-        if (cancelled) return;
-        setError(loadError);
-        setStatus('error');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [search, categoryId, showArchived, version]);
-
-  return { products, categories, status, error, reload };
+  return {
+    products: products.data ?? [],
+    categories: categories.data ?? [],
+    status: products.status,
+    error: products.error,
+    reload,
+  };
 }

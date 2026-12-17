@@ -109,7 +109,7 @@ export async function createDelivery(input, userId) {
   if (input.receivedOn > storeToday()) {
     throw new AppError("The date received can't be in the future.", 400, 'VALIDATION_ERROR');
   }
-  const id = await inventoryModel.createDelivery({
+  const row = await inventoryModel.createDelivery({
     p_supplier_id: input.supplierId ?? null,
     p_supplier_name: input.supplierId ? null : (input.supplierName ?? null),
     p_received_on: input.receivedOn,
@@ -122,8 +122,6 @@ export async function createDelivery(input, userId) {
     })),
     p_user_id: userId,
   });
-  const row = await inventoryModel.getDelivery(id);
-  if (!row) throw new AppError('Delivery not found.', 404, 'NOT_FOUND');
   return toDeliveryDto(row);
 }
 

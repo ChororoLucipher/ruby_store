@@ -113,27 +113,51 @@ describe('Products page', () => {
     expect(within(table).getByText('Low · 4')).toBeInTheDocument();
   });
 
+  it('shows a skeleton while products load', async () => {
+    let finish;
+    mockApi({
+      ...baseHandlers(),
+      'GET /products': () =>
+        new Promise((resolve) => {
+          finish = () => resolve(respond(200, { data: { products: [COKE] } }));
+        }),
+    });
+    renderProducts();
+
+    const label = await screen.findByText('Loading products…');
+    expect(label.closest('[role="status"]')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    finish();
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.queryByText('Loading products…')).not.toBeInTheDocument();
+  });
+
   it('shows the empty state', async () => {
     mockApi(baseHandlers([]));
     renderProducts();
     expect(await screen.findByText('Add your first product')).toBeInTheDocument();
   });
 
-  it('sends search, category and archived filters', async () => {
-    const fetchMock = mockApi(baseHandlers());
+  it('searches and filters on screen without asking the server again', async () => {
+    const OLD_COKE = { ...COKE, id: 'p9', name: 'Coca-Cola Zero', archived: true };
+    const fetchMock = mockApi(baseHandlers([COKE, CANTON, OLD_COKE]));
     renderProducts();
-    await screen.findByRole('table');
+    const table = within(await screen.findByRole('table'));
+    expect(table.queryByText('Coca-Cola Zero')).not.toBeInTheDocument();
 
-    await userEvent.type(screen.getByLabelText('Search products'), 'coke');
-    await userEvent.selectOptions(screen.getByLabelText('Category'), 'c1');
+    await userEvent.type(screen.getByLabelText('Search products'), 'coca');
+    expect(table.getByText('Coca-Cola')).toBeInTheDocument();
+    expect(table.queryByText('Pancit Canton')).not.toBeInTheDocument();
+
     await userEvent.click(screen.getByLabelText('Show archived'));
+    expect(table.getByText('Coca-Cola Zero')).toBeInTheDocument();
 
-    await vi.waitFor(() => {
-      const urls = fetchMock.mock.calls
-        .map(([url]) => url)
-        .filter((url) => url.startsWith('/api/products'));
-      expect(urls.at(-1)).toBe('/api/products?search=coke&categoryId=c1&archived=include');
-    });
+    await userEvent.selectOptions(screen.getByLabelText('Category'), 'c2');
+    expect(screen.getByText('No products match your search.')).toBeInTheDocument();
+
+    const productLoads = fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/products'));
+    expect(productLoads.map(([url]) => url)).toEqual(['/api/products?archived=include']);
   });
 
   it('adds a product with sizes and opening stock', async () => {

@@ -1,5 +1,4 @@
 import * as saleModel from '../models/saleModel.js';
-import AppError from '../utils/AppError.js';
 import { dayRange, storeToday } from '../utils/storeDate.js';
 
 export { dayRange, storeToday };
@@ -59,14 +58,8 @@ export async function listSales(date = storeToday()) {
   return { date, sales, summary: summarize(sales) };
 }
 
-export async function getSale(id) {
-  const row = await saleModel.getSale(id);
-  if (!row) throw new AppError('Sale not found.', 404, 'NOT_FOUND');
-  return toSaleDto(row);
-}
-
 export async function createSale(input, userId) {
-  const id = await saleModel.createSale({
+  const row = await saleModel.createSale({
     p_items: input.items.map((item) => ({ variant_id: item.variantId, quantity: item.quantity })),
     p_payment_method: input.paymentMethod,
     p_payment_provider: input.paymentProvider ?? null,
@@ -79,12 +72,12 @@ export async function createSale(input, userId) {
     p_expected_total_cents: input.expectedTotalCents ?? null,
     p_user_id: userId,
   });
-  return getSale(id);
+  return toSaleDto(row);
 }
 
 export async function voidSale(id, reason, userId) {
-  await saleModel.voidSale({ p_sale_id: id, p_reason: reason, p_user_id: userId });
-  return getSale(id);
+  const row = await saleModel.voidSale({ p_sale_id: id, p_reason: reason, p_user_id: userId });
+  return toSaleDto(row);
 }
 
 export async function listCustomers() {
@@ -95,4 +88,77 @@ export async function listCustomers() {
     phone: row.phone,
     balanceCents: Number(row.balance_cents),
   }));
+}
+
+const HISTORY_PAGE_SIZE = 50;
+
+// Sales from..to (store days, inclusive), newest first, one page at a time.
+// The search is a sale number ("12" or "#12") or part of a customer's name.
+export async function listSaleHistory({ from, to, search, method, status, offset = 0 }) {
+  const filters = {
+    fromIso: dayRange(from).from,
+    toIso: dayRange(to).to,
+    method,
+    status: status === 'all' ? undefined : status,
+    offset,
+    limit: HISTORY_PAGE_SIZE,
+  };
+  if (search) {
+    const numberMatch = search.match(/^#?\s*(\d{1,12})$/);
+    if (numberMatch) {
+      filters.number = Number(numberMatch[1]);
+    } else {
+      filters.customerName = search;
+    }
+  }
+  const { rows, total } = await saleModel.listSaleHistory(filters);
+  return {
+    sales: rows.map(toSaleDto),
+    total,
+    hasMore: offset + rows.length < total,
+  };
+}
+
+function toBestSellerDto(row) {
+  return {
+    variantId: row.variant_id,
+    productName: row.product_name,
+    variantName: row.variant_name,
+    unit: row.unit,
+    quantity: Number(row.quantity),
+    revenueCents: Number(row.revenue_cents),
+    profitCents: row.profit_cents == null ? null : Number(row.profit_cents),
+    missingCost: row.missing_cost,
+  };
+}
+
+export function toReportDto(report) {
+  const { summary } = report;
+  return {
+    summary: {
+      saleCount: Number(summary.sale_count),
+      voidedCount: Number(summary.voided_count),
+      revenueCents: Number(summary.revenue_cents),
+      itemsSold: Number(summary.items_sold),
+      profitCents: Number(summary.profit_cents),
+      missingCostItems: Number(summary.missing_cost_items),
+    },
+    byDay: report.by_day.map((day) => ({
+      day: day.day,
+      saleCount: Number(day.sale_count),
+      revenueCents: Number(day.revenue_cents),
+      profitCents: Number(day.profit_cents),
+    })),
+    byMethod: report.by_method.map((method) => ({
+      method: method.method,
+      saleCount: Number(method.sale_count),
+      revenueCents: Number(method.revenue_cents),
+    })),
+    bestByQuantity: report.best_by_quantity.map(toBestSellerDto),
+    bestByRevenue: report.best_by_revenue.map(toBestSellerDto),
+  };
+}
+
+export async function salesReport(from, to) {
+  return { from, to, ...toReportDto(await saleModel.salesReport(from, to)) };
 }

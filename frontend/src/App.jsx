@@ -10,6 +10,7 @@ import NotFoundPage from './pages/NotFoundPage.jsx';
 import PosPage from './pages/PosPage.jsx';
 import ProductsPage from './pages/ProductsPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
+import SalesPage from './pages/SalesPage.jsx';
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<DashboardPage />} />
           <Route path="pos" element={<PosPage />} />
+          <Route path="sales" element={<SalesPage />} />
           <Route path="products" element={<ProductsPage />} />
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="*" element={<NotFoundPage />} />

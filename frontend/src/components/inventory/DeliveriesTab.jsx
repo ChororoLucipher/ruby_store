@@ -4,7 +4,8 @@ import * as inventoryService from '../../services/inventoryService.js';
 import { formatDay } from '../../utils/dates.js';
 import { formatCents } from '../../utils/money.js';
 import { ChevronDownIcon } from '../ui/icons.jsx';
-import LoadState from './LoadState.jsx';
+import ListSkeleton from '../ui/ListSkeleton.jsx';
+import LoadState from '../ui/LoadState.jsx';
 
 const inputClass =
   'h-11 w-full rounded-xl border border-sand bg-white px-3 text-sm focus:border-ruby-600 focus:ring-4 focus:ring-ruby-600/15 focus:outline-none';
@@ -19,7 +20,11 @@ export default function DeliveriesTab({ suppliers, version }) {
     () => inventoryService.listDeliveries({ supplierId, from, to }),
     [supplierId, from, to],
   );
-  const { data, status, error, reload } = useLoader(load, version);
+  const { data, status, error, reload } = useLoader(
+    load,
+    version,
+    `deliveries:${supplierId}:${from}:${to}`,
+  );
   const deliveries = data?.deliveries ?? [];
 
   return (
@@ -78,7 +83,13 @@ export default function DeliveriesTab({ suppliers, version }) {
         </p>
       )}
 
-      <LoadState status={status} error={error} what="deliveries" onRetry={reload} />
+      <LoadState
+        status={status}
+        error={error}
+        what="deliveries"
+        onRetry={reload}
+        skeleton={<ListSkeleton rows={5} />}
+      />
 
       {status === 'ready' && deliveries.length === 0 && (
         <p className="rounded-2xl border border-dashed border-sand bg-white px-6 py-12 text-center text-gray-700">

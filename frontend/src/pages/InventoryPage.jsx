@@ -7,6 +7,7 @@ import StockTab from '../components/inventory/StockTab.jsx';
 import Alert from '../components/ui/Alert.jsx';
 import Button from '../components/ui/Button.jsx';
 import { TruckIcon } from '../components/ui/icons.jsx';
+import useLoader from '../hooks/useLoader.js';
 import * as inventoryService from '../services/inventoryService.js';
 import * as productService from '../services/productService.js';
 import { formatCents } from '../utils/money.js';
@@ -23,32 +24,17 @@ export default function InventoryPage() {
   const historyItem = params.get('item') ?? '';
   const historyType = params.get('type') ?? '';
 
-  const [categories, setCategories] = useState([]);
-  const [suppliers, setSuppliers] = useState([]);
-  const [items, setItems] = useState([]); // for the History item filter
   const [version, setVersion] = useState(0); // bumps after a delivery is saved
   const [panelOpen, setPanelOpen] = useState(false);
   const [notice, setNotice] = useState(null);
 
-  // Lookup lists for the filters; a failure only leaves a filter empty.
-  useEffect(() => {
-    let cancelled = false;
-    productService
-      .listCategories()
-      .then((list) => !cancelled && setCategories(list))
-      .catch(() => {});
-    inventoryService
-      .listSuppliers()
-      .then((list) => !cancelled && setSuppliers(list))
-      .catch(() => {});
-    inventoryService
-      .getInventory()
-      .then((result) => !cancelled && setItems(result.items))
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [version]);
+  // The stock list is loaded once and shared by the Stock tab and the History
+  // item filter. Categories and suppliers only fill filters: a failure leaves
+  // the filter empty.
+  const inventory = useLoader(inventoryService.getInventory, version, 'inventory');
+  const categories = useLoader(productService.listCategories, 0, 'categories').data ?? [];
+  const suppliers = useLoader(inventoryService.listSuppliers, version, 'suppliers').data ?? [];
+  const items = inventory.data?.items ?? [];
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -126,7 +112,7 @@ export default function InventoryPage() {
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'stock' && (
-          <StockTab categories={categories} version={version} onShowHistory={showHistory} />
+          <StockTab categories={categories} inventory={inventory} onShowHistory={showHistory} />
         )}
         {tab === 'deliveries' && <DeliveriesTab suppliers={suppliers} version={version} />}
         {tab === 'history' && (

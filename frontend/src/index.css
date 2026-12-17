@@ -18,4 +18,14 @@
   --color-cocoa: #5a4a3a;
   --font-script: 'Kaushan Script', cursive;
   --font-display: 'Playfair Display', Georgia, serif;
+  --animate-refresh: refresh-slide 1.2s ease-in-out infinite;
+
+  @keyframes refresh-slide {
+    from {
+      margin-left: -33%;
+    }
+    to {
+      margin-left: 100%;
+    }
+  }
 }

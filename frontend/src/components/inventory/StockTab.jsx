@@ -1,12 +1,12 @@
-import { useCallback, useState } from 'react';
-import useDebouncedValue from '../../hooks/useDebouncedValue.js';
-import useLoader from '../../hooks/useLoader.js';
-import * as inventoryService from '../../services/inventoryService.js';
+import { useState } from 'react';
 import { formatDay } from '../../utils/dates.js';
+import { filterStockItems } from '../../utils/filters.js';
+import CardsSkeleton from '../ui/CardsSkeleton.jsx';
+import TableSkeleton from '../ui/TableSkeleton.jsx';
 import { formatCents } from '../../utils/money.js';
 import StockBadge from '../products/StockBadge.jsx';
 import { SearchIcon } from '../ui/icons.jsx';
-import LoadState from './LoadState.jsx';
+import LoadState from '../ui/LoadState.jsx';
 
 const STATUS_FILTERS = [
   { value: '', label: 'All' },
@@ -29,22 +29,22 @@ function lastStockIn(item) {
   return `${formatDay(item.lastStockIn.date)} · ${item.lastStockIn.supplierName}`;
 }
 
-export default function StockTab({ categories, version, onShowHistory }) {
+// inventory: the useLoader result for the whole stock list (loaded once by the
+// page); search and filters are applied on screen.
+export default function StockTab({ categories, inventory, onShowHistory }) {
   const [searchInput, setSearchInput] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [status, setStatus] = useState('');
-  const search = useDebouncedValue(searchInput.trim());
 
-  const load = useCallback(
-    () => inventoryService.getInventory({ search, categoryId, status }),
-    [search, categoryId, status],
-  );
-  const { data, status: loadStatus, error, reload } = useLoader(load, version);
+  const { data, status: loadStatus, error, reload } = inventory;
   const summary = data?.summary;
-  const items = data?.items ?? [];
+  const items = filterStockItems(data?.items ?? [], { search: searchInput, categoryId, status });
 
   return (
     <div>
+      {!summary && loadStatus === 'loading' && (
+        <CardsSkeleton count={3} className="mb-4 grid gap-3 sm:grid-cols-3" />
+      )}
       {summary && (
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
           <SummaryCard
@@ -121,11 +121,17 @@ export default function StockTab({ categories, version, onShowHistory }) {
         </div>
       </div>
 
-      <LoadState status={loadStatus} error={error} what="stock" onRetry={reload} />
+      <LoadState
+        status={loadStatus}
+        error={error}
+        what="stock"
+        onRetry={reload}
+        skeleton={<TableSkeleton columns={7} rows={6} />}
+      />
 
       {loadStatus === 'ready' && items.length === 0 && (
         <p className="rounded-2xl border border-dashed border-sand bg-white px-6 py-12 text-center text-gray-700">
-          {search || categoryId || status
+          {searchInput.trim() || categoryId || status
             ? 'No items match your filters.'
             : 'No products yet. Add some on the Products page.'}
         </p>

@@ -38,3 +38,8 @@ export function parseWholeNumber(input) {
   if (!/^\d+$/.test(text)) return null;
   return Number(text);
 }
+
+// Centavos -> "₱1,420" (rounded to whole pesos) for chart labels.
+export function formatWholePesos(cents) {
+  return `₱${Math.round(cents / 100).toLocaleString('en-PH')}`;
+}

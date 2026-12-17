@@ -146,19 +146,22 @@ describe('Inventory page', () => {
     expect(within(table).getByText('Low · 4')).toBeInTheDocument();
   });
 
-  it('filters stock by level', async () => {
+  it('filters stock on screen, loading the stock list once', async () => {
     const fetchMock = mockApi();
     renderAt();
-    await screen.findByRole('table');
+    const table = within(await screen.findByRole('table'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Low' }));
+    expect(table.getByText('Pancit Canton')).toBeInTheDocument();
+    expect(table.queryByText('Coca-Cola 250ml')).not.toBeInTheDocument();
 
-    await vi.waitFor(() => {
-      const urls = fetchMock.mock.calls
-        .map(([url]) => url)
-        .filter((url) => url.startsWith('/api/inventory?'));
-      expect(urls.at(-1)).toBe('/api/inventory?status=low');
-    });
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    await userEvent.type(screen.getByLabelText('Search stock'), 'coca');
+    expect(table.getByText('Coca-Cola 250ml')).toBeInTheDocument();
+    expect(table.queryByText('Pancit Canton')).not.toBeInTheDocument();
+
+    const inventoryLoads = fetchMock.mock.calls.filter(([url]) => url === '/api/inventory');
+    expect(inventoryLoads).toHaveLength(1);
   });
 
   it("opens an item's history from the stock list", async () => {
@@ -232,10 +235,10 @@ describe('Inventory page', () => {
       items: [{ variantId: 'v2', quantity: 12, unitCostCents: 1500 }],
     });
     expect(posted.receivedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    const inventoryLoads = fetchMock.mock.calls.filter(
-      ([url]) => url.startsWith('/api/inventory?') || url === '/api/inventory',
+    // Page load; the panel shows that list at once and refreshes it; reload after the save.
+    await vi.waitFor(() =>
+      expect(fetchMock.mock.calls.filter(([url]) => url === '/api/inventory')).toHaveLength(3),
     );
-    expect(inventoryLoads.length).toBeGreaterThanOrEqual(4);
   });
 
   it('validates a delivery before saving', async () => {

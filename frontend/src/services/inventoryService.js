@@ -10,8 +10,9 @@ function withQuery(path, params) {
 }
 
 // Returns { items, summary }.
-export function getInventory({ search, categoryId, status } = {}) {
-  return apiRequest(withQuery('/inventory', { search, categoryId, status }));
+// Every stock item with store-wide totals: { items, summary }.
+export function getInventory() {
+  return apiRequest('/inventory');
 }
 
 export async function listMovements({ variantId, type } = {}) {

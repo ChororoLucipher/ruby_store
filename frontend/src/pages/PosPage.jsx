@@ -2,17 +2,18 @@ import { useCallback, useEffect, useState } from 'react';
 import CartPanel from '../components/pos/CartPanel.jsx';
 import CheckoutDialog from '../components/pos/CheckoutDialog.jsx';
 import ProductTile from '../components/pos/ProductTile.jsx';
+import TileGridSkeleton from '../components/pos/TileGridSkeleton.jsx';
 import TodaySales from '../components/pos/TodaySales.jsx';
 import VariantPicker from '../components/pos/VariantPicker.jsx';
 import Alert from '../components/ui/Alert.jsx';
-import Button from '../components/ui/Button.jsx';
+import LoadState from '../components/ui/LoadState.jsx';
 import { SearchIcon } from '../components/ui/icons.jsx';
 import useCart from '../hooks/useCart.js';
-import useDebouncedValue from '../hooks/useDebouncedValue.js';
 import useProducts from '../hooks/useProducts.js';
 import useSales from '../hooks/useSales.js';
 import * as productService from '../services/productService.js';
 import { cartCount, cartTotal, toCartItem } from '../utils/cart.js';
+import { filterProducts } from '../utils/filters.js';
 import { formatCents } from '../utils/money.js';
 
 export default function PosPage() {
@@ -24,12 +25,8 @@ export default function PosPage() {
   const [cartOpen, setCartOpen] = useState(false); // full-screen cart on phones
   const [notice, setNotice] = useState(null);
 
-  const search = useDebouncedValue(searchInput.trim());
-  const { products, categories, status, error, reload } = useProducts({
-    search,
-    categoryId,
-    showArchived: false,
-  });
+  const { products: allProducts, categories, status, error, reload } = useProducts();
+  const products = filterProducts(allProducts, { search: searchInput, categoryId });
   const sales = useSales();
   const cart = useCart();
 
@@ -149,22 +146,16 @@ export default function PosPage() {
             ))}
           </div>
 
-          {status === 'loading' && (
-            <p role="status" className="py-16 text-center text-gray-600">
-              Loading products…
-            </p>
-          )}
-          {status === 'error' && (
-            <div className="space-y-3">
-              <Alert>Couldn't load products: {error.message}</Alert>
-              <Button variant="outline" onClick={reload} fullWidth={false}>
-                Try again
-              </Button>
-            </div>
-          )}
+          <LoadState
+            status={status}
+            error={error}
+            what="products"
+            onRetry={reload}
+            skeleton={<TileGridSkeleton />}
+          />
           {status === 'ready' && products.length === 0 && (
             <p className="rounded-2xl border border-dashed border-sand bg-white px-6 py-14 text-center text-gray-700">
-              {search || categoryId
+              {searchInput.trim() || categoryId
                 ? 'No products match your search.'
                 : 'No products yet. Add some on the Products page.'}
             </p>

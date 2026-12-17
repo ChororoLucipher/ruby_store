@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import useLoader from '../../hooks/useLoader.js';
 import * as inventoryService from '../../services/inventoryService.js';
 import { storeToday } from '../../utils/dates.js';
 import {
@@ -24,9 +25,11 @@ export default function DeliveryPanel({ onClose, onSaved }) {
   const firstFieldRef = useRef(null);
 
   const [form, setForm] = useState(() => emptyDeliveryForm(today));
-  const [suppliers, setSuppliers] = useState([]);
-  const [items, setItems] = useState(null); // inventory items to pick from
-  const [itemsError, setItemsError] = useState(null);
+  // Same cached lists as the Inventory page, so the panel opens with them.
+  const suppliers = useLoader(inventoryService.listSuppliers, 0, 'suppliers').data ?? [];
+  const inventory = useLoader(inventoryService.getInventory, 0, 'inventory');
+  const items = inventory.data?.items ?? null; // inventory items to pick from
+  const itemsError = inventory.data ? null : (inventory.error?.message ?? null);
   const [search, setSearch] = useState('');
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null);
@@ -48,21 +51,6 @@ export default function DeliveryPanel({ onClose, onSaved }) {
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [busy, onClose]);
-
-  useEffect(() => {
-    let cancelled = false;
-    inventoryService
-      .listSuppliers()
-      .then((list) => !cancelled && setSuppliers(list))
-      .catch(() => {});
-    inventoryService
-      .getInventory()
-      .then((result) => !cancelled && setItems(result.items))
-      .catch((error) => !cancelled && setItemsError(error.message));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const results = useMemo(() => {
     const needle = search.trim().toLowerCase();

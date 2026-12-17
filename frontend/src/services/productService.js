@@ -1,12 +1,8 @@
 import { apiRequest } from './api.js';
 
-export async function listProducts({ search, categoryId, archived } = {}) {
-  const params = new URLSearchParams();
-  if (search) params.set('search', search);
-  if (categoryId) params.set('categoryId', categoryId);
-  if (archived) params.set('archived', archived);
-  const query = params.toString();
-  const data = await apiRequest(`/products${query ? `?${query}` : ''}`);
+// Active products, or every product with { archived: 'include' }.
+export async function listProducts({ archived } = {}) {
+  const data = await apiRequest(`/products${archived ? `?archived=${archived}` : ''}`);
   return data.products;
 }
 

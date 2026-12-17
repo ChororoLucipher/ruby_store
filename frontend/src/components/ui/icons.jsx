@@ -202,3 +202,10 @@ export const TruckIcon = (props) => (
     <circle cx="17" cy="17.5" r="1.5" />
   </Icon>
 );
+
+export const ChartIcon = (props) => (
+  <Icon {...props}>
+    <path d="M4 20h16" />
+    <path d="M7 16v-5M12 16V6M17 16v-8" />
+  </Icon>
+);

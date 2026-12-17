@@ -3,7 +3,8 @@ import useLoader from '../../hooks/useLoader.js';
 import * as inventoryService from '../../services/inventoryService.js';
 import { formatDateTime } from '../../utils/dates.js';
 import { MOVEMENT_LABELS, movementRef } from '../../utils/movements.js';
-import LoadState from './LoadState.jsx';
+import TableSkeleton from '../ui/TableSkeleton.jsx';
+import LoadState from '../ui/LoadState.jsx';
 
 const inputClass =
   'h-11 w-full rounded-xl border border-sand bg-white px-3 text-sm focus:border-ruby-600 focus:ring-4 focus:ring-ruby-600/15 focus:outline-none';
@@ -21,7 +22,12 @@ export default function HistoryTab({ items, variantId, type, onFilterChange, ver
     () => inventoryService.listMovements({ variantId, type }),
     [variantId, type],
   );
-  const { data: movements, status, error, reload } = useLoader(load, version);
+  const {
+    data: movements,
+    status,
+    error,
+    reload,
+  } = useLoader(load, version, `movements:${variantId}:${type}`);
 
   return (
     <div>
@@ -64,7 +70,13 @@ export default function HistoryTab({ items, variantId, type, onFilterChange, ver
         </div>
       </div>
 
-      <LoadState status={status} error={error} what="stock history" onRetry={reload} />
+      <LoadState
+        status={status}
+        error={error}
+        what="stock history"
+        onRetry={reload}
+        skeleton={<TableSkeleton columns={6} rows={8} />}
+      />
 
       {status === 'ready' && movements.length === 0 && (
         <p className="rounded-2xl border border-dashed border-sand bg-white px-6 py-12 text-center text-gray-700">

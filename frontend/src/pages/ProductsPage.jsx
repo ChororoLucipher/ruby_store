@@ -3,9 +3,11 @@ import ProductPanel from '../components/products/ProductPanel.jsx';
 import StockBadge from '../components/products/StockBadge.jsx';
 import Alert from '../components/ui/Alert.jsx';
 import Button from '../components/ui/Button.jsx';
+import LoadState from '../components/ui/LoadState.jsx';
+import TableSkeleton from '../components/ui/TableSkeleton.jsx';
 import { BoxIcon, EditIcon, PlusIcon, SearchIcon } from '../components/ui/icons.jsx';
-import useDebouncedValue from '../hooks/useDebouncedValue.js';
 import useProducts from '../hooks/useProducts.js';
+import { filterProducts } from '../utils/filters.js';
 import { formatPriceRange } from '../utils/money.js';
 
 function variantSummary(product) {
@@ -29,13 +31,9 @@ export default function ProductsPage() {
   const [panel, setPanel] = useState(null); // null | { product: null | Product }
   const [notice, setNotice] = useState(null);
 
-  const search = useDebouncedValue(searchInput.trim());
-  const { products, categories, status, error, reload } = useProducts({
-    search,
-    categoryId,
-    showArchived,
-  });
-  const hasFilters = Boolean(search || categoryId);
+  const { products: allProducts, categories, status, error, reload } = useProducts();
+  const products = filterProducts(allProducts, { search: searchInput, categoryId, showArchived });
+  const hasFilters = Boolean(searchInput.trim() || categoryId);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -112,20 +110,13 @@ export default function ProductsPage() {
         {notice && <Alert type="success">{notice}</Alert>}
       </div>
 
-      {status === 'loading' && (
-        <p role="status" className="py-16 text-center text-gray-600">
-          Loading products…
-        </p>
-      )}
-
-      {status === 'error' && (
-        <div className="space-y-3">
-          <Alert>Couldn't load products: {error.message}</Alert>
-          <Button variant="outline" onClick={reload} fullWidth={false}>
-            Try again
-          </Button>
-        </div>
-      )}
+      <LoadState
+        status={status}
+        error={error}
+        what="products"
+        onRetry={reload}
+        skeleton={<TableSkeleton columns={6} rows={6} />}
+      />
 
       {status === 'ready' && products.length === 0 && (
         <div className="rounded-2xl border border-dashed border-sand bg-white px-6 py-14 text-center">

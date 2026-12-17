@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { clearLoaderCache } from '../hooks/useLoader.js';
 import * as authService from '../services/authService.js';
 import { AuthContext } from './authContext.js';
 
@@ -36,6 +37,7 @@ export default function AuthProvider({ children }) {
     try {
       await authService.logout();
     } finally {
+      clearLoaderCache();
       setUser(null);
       setStatus('guest');
     }

@@ -14,6 +14,16 @@ export const METHOD_LABELS = {
   credit: 'Credit',
 };
 
+// "Cash", "GCash · ref 4521", "Credit · Aling Nena".
+export function paymentText(sale) {
+  const method = METHOD_LABELS[sale.paymentMethod];
+  if (sale.paymentMethod === 'bank_ewallet') {
+    return `${sale.paymentProvider} · ref ${sale.paymentReference}`;
+  }
+  if (sale.paymentMethod === 'credit' && sale.customer) return `${method} · ${sale.customer.name}`;
+  return method;
+}
+
 export const emptyCheckout = {
   method: 'cash',
   received: '',

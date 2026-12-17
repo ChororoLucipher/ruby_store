@@ -74,19 +74,19 @@ export async function getProduct(id) {
 }
 
 export async function createProduct(input, userId) {
-  const id = await productModel.createProduct(toRpcPayload(input, userId));
-  return getProduct(id);
+  return toProductDto(await productModel.createProduct(toRpcPayload(input, userId)));
 }
 
 export async function updateProduct(id, input, userId) {
-  await productModel.updateProduct({ p_product_id: id, ...toRpcPayload(input, userId) });
-  return getProduct(id);
+  return toProductDto(
+    await productModel.updateProduct({ p_product_id: id, ...toRpcPayload(input, userId) }),
+  );
 }
 
 export async function setArchived(id, archived) {
-  const changed = await productModel.setArchived(id, archived);
-  if (!changed) throw new AppError('Product not found.', 404, 'NOT_FOUND');
-  return getProduct(id);
+  const row = await productModel.setArchived(id, archived);
+  if (!row) throw new AppError('Product not found.', 404, 'NOT_FOUND');
+  return toProductDto(row);
 }
 
 export async function listCategories() {

@@ -5,7 +5,6 @@ const model = vi.hoisted(() => ({
   listInventoryItems: vi.fn(),
   listMovements: vi.fn(),
   listDeliveries: vi.fn(),
-  getDelivery: vi.fn(),
   createDelivery: vi.fn(),
   listSuppliers: vi.fn(),
 }));
@@ -291,8 +290,7 @@ describe('inventory API', () => {
   });
 
   it('records a delivery with a new supplier', async () => {
-    model.createDelivery.mockResolvedValue(DEL);
-    model.getDelivery.mockResolvedValue(deliveryRow());
+    model.createDelivery.mockResolvedValue(deliveryRow());
 
     const res = await request(app).post('/api/deliveries').send(delivery);
 
@@ -313,8 +311,7 @@ describe('inventory API', () => {
   });
 
   it('uses the supplier id over a typed name', async () => {
-    model.createDelivery.mockResolvedValue(DEL);
-    model.getDelivery.mockResolvedValue(deliveryRow());
+    model.createDelivery.mockResolvedValue(deliveryRow());
     await request(app)
       .post('/api/deliveries')
       .send({ ...delivery, supplierId: SUP });

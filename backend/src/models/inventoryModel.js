@@ -59,13 +59,12 @@ export async function listDeliveries({ supplierId, from, to }) {
   return unwrap(await query);
 }
 
-export async function getDelivery(id) {
-  return unwrap(await db().from('deliveries').select(DELIVERY_COLUMNS).eq('id', id).maybeSingle());
-}
-
-// Payload fields match the create_delivery SQL function.
+// Payload fields match the create_delivery SQL function. Returns the saved
+// delivery with its items, in one database call.
 export async function createDelivery(payload) {
-  return unwrap(await db().rpc('create_delivery', payload));
+  return unwrap(
+    await db().rpc('create_delivery_returning', payload).select(DELIVERY_COLUMNS).single(),
+  );
 }
 
 export async function listSuppliers() {

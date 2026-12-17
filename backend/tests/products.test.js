@@ -110,12 +110,13 @@ describe('products API', () => {
   });
 
   it('creates a simple product and sends centavos to the database', async () => {
-    model.createProduct.mockResolvedValue(PRODUCT_ID);
-    model.getProduct.mockResolvedValue(row({ name: 'Pancit Canton', has_variants: false }));
+    model.createProduct.mockResolvedValue(row({ name: 'Pancit Canton', has_variants: false }));
 
     const res = await request(app).post('/api/products').send(simpleInput);
 
     expect(res.status).toBe(201);
+    expect(res.body.data.product.name).toBe('Pancit Canton');
+    expect(model.getProduct).not.toHaveBeenCalled();
     expect(model.createProduct).toHaveBeenCalledWith({
       p_name: 'Pancit Canton',
       p_category_id: null,
@@ -166,8 +167,7 @@ describe('products API', () => {
   });
 
   it('updates a product', async () => {
-    model.updateProduct.mockResolvedValue(PRODUCT_ID);
-    model.getProduct.mockResolvedValue(row());
+    model.updateProduct.mockResolvedValue(row());
 
     const res = await request(app)
       .put(`/api/products/${PRODUCT_ID}`)
@@ -181,6 +181,8 @@ describe('products API', () => {
       });
 
     expect(res.status).toBe(200);
+    expect(res.body.data.product.id).toBe(PRODUCT_ID);
+    expect(model.getProduct).not.toHaveBeenCalled();
     expect(model.updateProduct).toHaveBeenCalledWith(
       expect.objectContaining({
         p_product_id: PRODUCT_ID,
@@ -196,8 +198,7 @@ describe('products API', () => {
   });
 
   it('archives and restores', async () => {
-    model.setArchived.mockResolvedValue(1);
-    model.getProduct.mockResolvedValue(row({ archived_at: '2026-12-17T01:00:00Z' }));
+    model.setArchived.mockResolvedValue(row({ archived_at: '2026-12-17T01:00:00Z' }));
 
     const res = await request(app).post(`/api/products/${PRODUCT_ID}/archive`);
     expect(res.status).toBe(200);
@@ -209,7 +210,7 @@ describe('products API', () => {
   });
 
   it('returns 404 when archiving a missing product', async () => {
-    model.setArchived.mockResolvedValue(0);
+    model.setArchived.mockResolvedValue(null);
     expect((await request(app).post(`/api/products/${PRODUCT_ID}/archive`)).status).toBe(404);
   });
 

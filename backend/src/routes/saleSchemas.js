@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoDate } from './commonSchemas.js';
 
 const MAX_CENTS = 2_000_000_000;
 
@@ -64,3 +65,26 @@ export const listSalesQuery = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/, { error: 'Use the format YYYY-MM-DD' })
     .optional(),
 });
+
+const periodFields = {
+  from: isoDate,
+  to: isoDate,
+};
+
+const checkPeriod = (period, ctx) => {
+  if (period.from > period.to) {
+    ctx.addIssue({ code: 'custom', path: ['from'], message: 'Start must be on or before the end' });
+  }
+};
+
+export const salesReportQuery = z.object(periodFields).superRefine(checkPeriod);
+
+export const salesHistoryQuery = z
+  .object({
+    ...periodFields,
+    search: z.string().trim().max(80).optional(),
+    method: z.enum(['cash', 'bank_ewallet', 'credit']).optional(),
+    status: z.enum(['completed', 'voided', 'all']).default('completed'),
+    offset: z.coerce.number().int().min(0).max(100_000).default(0),
+  })
+  .superRefine(checkPeriod);

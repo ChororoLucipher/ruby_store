@@ -19,3 +19,14 @@ export async function listCustomers(req, res) {
   const customers = await saleService.listCustomers();
   res.json({ data: { customers } });
 }
+
+export async function history(req, res) {
+  const data = await saleService.listSaleHistory(req.validated.query);
+  res.json({ data });
+}
+
+export async function report(req, res) {
+  const { from, to } = req.validated.query;
+  const data = await saleService.salesReport(from, to);
+  res.json({ data });
+}

@@ -1,14 +1,5 @@
 import { z } from 'zod';
-
-const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, { error: 'Use the format YYYY-MM-DD' })
-  .refine(
-    (value) =>
-      !Number.isNaN(new Date(`${value}T00:00:00Z`).getTime()) &&
-      new Date(`${value}T00:00:00Z`).toISOString().startsWith(value),
-    { error: 'Enter a real date' },
-  );
+import { isoDate } from './commonSchemas.js';
 
 const optionalText = (max, label) =>
   z

@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import logo from '../assets/ruby_logo.png';
 import useAuth from '../hooks/useAuth.js';
+import RefreshBar from './ui/RefreshBar.jsx';
 import {
   BoxIcon,
   CashIcon,
+  ChartIcon,
   ClipboardIcon,
   HomeIcon,
   LogoutIcon,
@@ -15,6 +17,7 @@ import {
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: HomeIcon, end: true },
   { to: '/pos', label: 'POS', icon: CashIcon },
+  { to: '/sales', label: 'Sales', icon: ChartIcon },
   { to: '/products', label: 'Products', icon: BoxIcon },
   { to: '/inventory', label: 'Inventory', icon: ClipboardIcon },
 ];
@@ -76,6 +79,7 @@ export default function Layout() {
 
   return (
     <div className="min-h-dvh bg-cream text-gray-900 md:flex">
+      <RefreshBar />
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 bg-ruby-700 text-white md:hidden">
         <div className="flex items-center justify-between px-4 py-3">

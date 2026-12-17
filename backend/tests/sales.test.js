@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const model = vi.hoisted(() => ({
   createSale: vi.fn(),
   voidSale: vi.fn(),
-  getSale: vi.fn(),
   listSales: vi.fn(),
   listCustomers: vi.fn(),
+  listSaleHistory: vi.fn(),
+  salesReport: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ loggedIn: true }));
 
@@ -96,8 +97,7 @@ describe('sales API', () => {
   });
 
   it('creates a cash sale and returns it', async () => {
-    model.createSale.mockResolvedValue(SALE_ID);
-    model.getSale.mockResolvedValue(row());
+    model.createSale.mockResolvedValue(row());
 
     const res = await request(app).post('/api/sales').send(cashSale);
 
@@ -124,8 +124,7 @@ describe('sales API', () => {
   });
 
   it('creates a credit sale for a new customer by name', async () => {
-    model.createSale.mockResolvedValue(SALE_ID);
-    model.getSale.mockResolvedValue(
+    model.createSale.mockResolvedValue(
       row({ payment_method: 'credit', customer: { id: CUSTOMER_ID, name: 'Aling Nena' } }),
     );
 
@@ -148,8 +147,7 @@ describe('sales API', () => {
   });
 
   it('ignores a typed name when a customer id is given', async () => {
-    model.createSale.mockResolvedValue(SALE_ID);
-    model.getSale.mockResolvedValue(row());
+    model.createSale.mockResolvedValue(row());
 
     await request(app).post('/api/sales').send({
       items: cashSale.items,
@@ -201,8 +199,7 @@ describe('sales API', () => {
   });
 
   it('voids a sale with a reason', async () => {
-    model.voidSale.mockResolvedValue(SALE_ID);
-    model.getSale.mockResolvedValue(
+    model.voidSale.mockResolvedValue(
       row({ status: 'voided', voided_at: '2026-12-17T08:00:00Z', void_reason: 'Wrong item' }),
     );
 
@@ -312,5 +309,158 @@ describe('summarize / toSaleDto', () => {
 
   it('counts items across lines', () => {
     expect(toSaleDto(row()).itemCount).toBe(5);
+  });
+});
+
+const REPORT_ROW = {
+  summary: {
+    sale_count: 4,
+    voided_count: 1,
+    revenue_cents: 29000,
+    items_sold: 12,
+    profit_cents: 7000,
+    missing_cost_items: 1,
+  },
+  by_day: [
+    { day: '2026-12-16', sale_count: 0, revenue_cents: 0, profit_cents: 0 },
+    { day: '2026-12-17', sale_count: 4, revenue_cents: 29000, profit_cents: 7000 },
+  ],
+  by_method: [
+    { method: 'cash', sale_count: 2, revenue_cents: 11500 },
+    { method: 'bank_ewallet', sale_count: 1, revenue_cents: 10000 },
+    { method: 'credit', sale_count: 1, revenue_cents: 7500 },
+  ],
+  best_by_quantity: [
+    {
+      variant_id: VARIANT_ID,
+      product_name: 'Pancit Canton',
+      variant_name: null,
+      unit: 'pack',
+      quantity: 10,
+      revenue_cents: 25000,
+      profit_cents: 8000,
+      missing_cost: true,
+    },
+  ],
+  best_by_revenue: [],
+};
+
+describe('sales report API', () => {
+  let app;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    auth.loggedIn = true;
+    app = createApp();
+  });
+
+  it('requires login', async () => {
+    auth.loggedIn = false;
+    const res = await request(app).get('/api/sales/report?from=2026-12-16&to=2026-12-17');
+    expect(res.status).toBe(401);
+  });
+
+  it('returns the report in camelCase', async () => {
+    model.salesReport.mockResolvedValue(REPORT_ROW);
+
+    const res = await request(app).get('/api/sales/report?from=2026-12-16&to=2026-12-17');
+
+    expect(res.status).toBe(200);
+    expect(model.salesReport).toHaveBeenCalledWith('2026-12-16', '2026-12-17');
+    expect(res.body.data).toMatchObject({
+      from: '2026-12-16',
+      to: '2026-12-17',
+      summary: { saleCount: 4, voidedCount: 1, profitCents: 7000, missingCostItems: 1 },
+      byMethod: [{ method: 'cash', saleCount: 2, revenueCents: 11500 }, {}, {}],
+      bestByQuantity: [{ productName: 'Pancit Canton', quantity: 10, missingCost: true }],
+    });
+    expect(res.body.data.byDay).toHaveLength(2);
+  });
+
+  it('rejects a missing, fake or reversed period', async () => {
+    for (const query of [
+      '',
+      '?from=2026-12-16',
+      '?from=2026-02-30&to=2026-03-01',
+      '?from=2026-12-17&to=2026-12-16',
+    ]) {
+      const res = await request(app).get(`/api/sales/report${query}`);
+      expect(res.status).toBe(400);
+    }
+    expect(model.salesReport).not.toHaveBeenCalled();
+  });
+
+  it('passes a too-long period error from the database through as 400', async () => {
+    model.salesReport.mockRejectedValue(
+      mapDbError({ code: '22023', message: 'Choose a period of at most one year.' }),
+    );
+    const res = await request(app).get('/api/sales/report?from=2025-01-01&to=2026-12-17');
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe('Choose a period of at most one year.');
+  });
+});
+
+describe('sales history API', () => {
+  let app;
+  const period = 'from=2026-12-14&to=2026-12-17';
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    auth.loggedIn = true;
+    app = createApp();
+  });
+
+  it('lists completed sales in the period, with Manila day bounds', async () => {
+    model.listSaleHistory.mockResolvedValue({ rows: [row()], total: 51 });
+
+    const res = await request(app).get(`/api/sales/history?${period}`);
+
+    expect(res.status).toBe(200);
+    expect(model.listSaleHistory).toHaveBeenCalledWith({
+      fromIso: '2026-12-13T16:00:00.000Z',
+      toIso: '2026-12-17T16:00:00.000Z',
+      method: undefined,
+      status: 'completed',
+      offset: 0,
+      limit: 50,
+    });
+    expect(res.body.data).toMatchObject({ total: 51, hasMore: true });
+    expect(res.body.data.sales[0].number).toBe(12);
+  });
+
+  it('searches by sale number', async () => {
+    model.listSaleHistory.mockResolvedValue({ rows: [row()], total: 1 });
+
+    await request(app).get(`/api/sales/history?${period}&search=%2312&status=all&offset=50`);
+
+    expect(model.listSaleHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ number: 12, status: undefined, offset: 50 }),
+    );
+    expect(model.listSaleHistory.mock.calls[0][0].customerName).toBeUndefined();
+  });
+
+  it('searches by customer name and method in one query', async () => {
+    model.listSaleHistory.mockResolvedValue({ rows: [], total: 0 });
+
+    const res = await request(app).get(`/api/sales/history?${period}&search=nena&method=credit`);
+
+    expect(model.listSaleHistory).toHaveBeenCalledTimes(1);
+    expect(model.listSaleHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ customerName: 'nena', method: 'credit' }),
+    );
+    expect(res.body.data).toEqual({ sales: [], total: 0, hasMore: false });
+  });
+
+  it('rejects bad filters', async () => {
+    for (const query of [
+      '',
+      `${period}&method=card`,
+      `${period}&status=open`,
+      `${period}&offset=-1`,
+    ]) {
+      const res = await request(app).get(`/api/sales/history?${query}`);
+      expect(res.status).toBe(400);
+    }
+    expect(model.listSaleHistory).not.toHaveBeenCalled();
   });
 });

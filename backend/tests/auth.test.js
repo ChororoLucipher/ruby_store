@@ -232,6 +232,31 @@ describe('auth API', () => {
       expect(cookieHeader(res).some((c) => c.startsWith('rs_access=access-2'))).toBe(true);
     });
 
+    it('shares one renewal between requests that arrive together', async () => {
+      let finish;
+      supabase.throwaway.auth.refreshSession.mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+      const expired = makeToken({ exp: Math.floor(Date.now() / 1000) - 10 });
+      const cookie = `rs_access=${expired}; rs_refresh=refresh-shared`;
+
+      const requests = [getMe(cookie), getMe(cookie), getMe(cookie)].map((req) => req.then());
+      await vi.waitFor(() => expect(supabase.throwaway.auth.refreshSession).toHaveBeenCalled());
+      finish({
+        data: { user: ADMIN, session: { access_token: 'access-3', refresh_token: 'refresh-3' } },
+        error: null,
+      });
+      const responses = await Promise.all(requests);
+
+      expect(responses.map((res) => res.status)).toEqual([200, 200, 200]);
+      expect(supabase.throwaway.auth.refreshSession).toHaveBeenCalledTimes(1);
+      for (const res of responses) {
+        expect(cookieHeader(res).some((c) => c.startsWith('rs_access=access-3'))).toBe(true);
+      }
+    });
+
     it('answers 503 when the signing keys cannot be fetched', async () => {
       supabase.shared.auth.getClaims.mockRejectedValue(new TypeError('fetch failed'));
 
