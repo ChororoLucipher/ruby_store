@@ -1,7 +1,7 @@
 import * as productModel from '../models/productModel.js';
 import AppError from '../utils/AppError.js';
 
-function variantStatus(variant) {
+export function variantStatus(variant) {
   if (variant.stock_quantity === 0) return 'out';
   if (variant.stock_quantity <= variant.low_stock_threshold) return 'low';
   return 'ok';

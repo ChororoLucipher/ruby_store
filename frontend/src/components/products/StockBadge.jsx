@@ -15,7 +15,7 @@ export default function StockBadge({ status, quantity, unit }) {
   }
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${STYLES[status]}`}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${STYLES[status]}`}
     >
       {status === 'low' ? `Low · ${quantity}` : 'Out of stock'}
     </span>

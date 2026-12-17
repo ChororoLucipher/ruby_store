@@ -2,11 +2,21 @@ import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import logo from '../assets/ruby_logo.png';
 import useAuth from '../hooks/useAuth.js';
-import { BoxIcon, HomeIcon, LogoutIcon, MenuIcon, XIcon } from './ui/icons.jsx';
+import {
+  BoxIcon,
+  CashIcon,
+  ClipboardIcon,
+  HomeIcon,
+  LogoutIcon,
+  MenuIcon,
+  XIcon,
+} from './ui/icons.jsx';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: HomeIcon, end: true },
+  { to: '/pos', label: 'POS', icon: CashIcon },
   { to: '/products', label: 'Products', icon: BoxIcon },
+  { to: '/inventory', label: 'Inventory', icon: ClipboardIcon },
 ];
 
 function NavItems({ onNavigate }) {
