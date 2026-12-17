@@ -1,37 +1,21 @@
 // Gives an existing Supabase Auth user the "admin" role so they can log in to the app.
-// Create the user first in the Supabase dashboard (Authentication > Users > Add user).
+// To create a new admin user from the terminal, use `npm run create-admin` instead.
 // Usage: npm run make-admin -- owner@example.com
-import { db } from '../src/models/db.js';
+import { findUserByEmail, grantAdminRole } from './lib/adminUsers.js';
 
 const email = process.argv[2]?.trim().toLowerCase();
-if (!email) {
-  console.error('Usage: npm run make-admin -- <email>');
-  process.exit(1);
-}
 
-async function findUserByEmail(address) {
-  const supabase = db();
-  for (let page = 1; ; page += 1) {
-    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw error;
-    const match = data.users.find((user) => user.email?.toLowerCase() === address);
-    if (match) return match;
-    if (data.users.length < 200) return null;
+try {
+  if (!email) throw new Error('Usage: npm run make-admin -- <email>');
+  const user = await findUserByEmail(email);
+  if (!user) {
+    throw new Error(
+      `No Supabase user with email ${email}. Run "npm run create-admin" to create one.`,
+    );
   }
+  await grantAdminRole(user);
+  console.log(`${email} is now an admin.`);
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
 }
-
-const user = await findUserByEmail(email);
-if (!user) {
-  console.error(`No Supabase user with email ${email}. Create it in the dashboard first.`);
-  process.exit(1);
-}
-
-const { error } = await db().auth.admin.updateUserById(user.id, {
-  app_metadata: { ...user.app_metadata, role: 'admin' },
-});
-if (error) {
-  console.error(`Could not update the user: ${error.message}`);
-  process.exit(1);
-}
-
-console.log(`${email} is now an admin.`);

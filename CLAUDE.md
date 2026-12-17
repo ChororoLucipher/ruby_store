@@ -141,6 +141,9 @@ cd backend && npm install && npm run dev
 # Frontend: http://localhost:5173 (proxies /api to the backend)
 cd frontend && npm install && npm run dev
 
+# Create the admin user (run in backend/; asks for email + hidden password)
+npm run create-admin
+
 # Give an existing Supabase Auth user the admin role (run in backend/)
 npm run make-admin -- owner@example.com
 

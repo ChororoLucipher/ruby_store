@@ -9,7 +9,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write src tests scripts",
-    "make-admin": "node --env-file-if-exists=.env scripts/make-admin.js"
+    "make-admin": "node --env-file-if-exists=.env scripts/make-admin.js",
+    "create-admin": "node --env-file-if-exists=.env scripts/create-admin.js"
   },
   "author": "",
   "license": "ISC",
