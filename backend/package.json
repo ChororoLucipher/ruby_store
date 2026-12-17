@@ -8,7 +8,7 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "format": "prettier --write src tests scripts",
+    "format": "prettier --write src tests scripts api",
     "make-admin": "node --env-file-if-exists=.env scripts/make-admin.js",
     "create-admin": "node --env-file-if-exists=.env scripts/create-admin.js"
   },

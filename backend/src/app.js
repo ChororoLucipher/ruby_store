@@ -10,6 +10,10 @@ import routes from './routes/index.js';
 export function createApp() {
   const app = express();
 
+  // In production the app runs behind Vercel's proxy: read the visitor's IP
+  // from it so login rate limits count each visitor separately.
+  if (config.isProduction) app.set('trust proxy', 1);
+
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigins, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
