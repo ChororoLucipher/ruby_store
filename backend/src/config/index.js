@@ -5,11 +5,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
-  DATABASE_URL: z.string().optional(),
-  DATABASE_SSL: z
-    .enum(['true', 'false'])
-    .default('true')
-    .transform((value) => value === 'true'),
+  SUPABASE_URL: z.string().optional(),
+  SUPABASE_SECRET_KEY: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -27,8 +24,8 @@ export const config = {
   isProduction: env.NODE_ENV === 'production',
   port: env.PORT,
   corsOrigins: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()),
-  db: {
-    url: env.DATABASE_URL,
-    ssl: env.DATABASE_SSL,
+  supabase: {
+    url: env.SUPABASE_URL || null,
+    secretKey: env.SUPABASE_SECRET_KEY || null,
   },
 };

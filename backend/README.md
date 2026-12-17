@@ -1,6 +1,6 @@
 # Ruby Store POS — Backend
 
-Node.js + Express 5 (JavaScript, ES modules) + PostgreSQL (Supabase).
+Node.js + Express 5 (JavaScript, ES modules) + Supabase (via `@supabase/supabase-js` with the secret key).
 
 ```bash
 npm install
@@ -10,5 +10,5 @@ npm test         # Vitest + Supertest
 npm run format   # Prettier
 ```
 
-Copy `.env.example` to `.env` and fill in your values. Without `DATABASE_URL` the API still starts;
+Copy `.env.example` to `.env` and fill in your values. Without `SUPABASE_URL` and `SUPABASE_SECRET_KEY` the API still starts;
 `GET /api/health` then reports the database as "not configured".

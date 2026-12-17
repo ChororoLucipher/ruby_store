@@ -26,7 +26,9 @@ Customer-facing pages, online payments, emails, barcode scanning, printed receip
 ### Tech decisions
 - **Language:** **JavaScript** on both frontend and backend (no TypeScript).
 - **Styling:** **Tailwind CSS**.
-- **Database:** **PostgreSQL hosted on Supabase**. The backend connects with a connection string from an env var; the frontend never talks to the database directly.
+- **Database:** **PostgreSQL hosted on Supabase** (online project `ruby_store`, no local database). The backend connects with **`@supabase/supabase-js`** using `SUPABASE_URL` + `SUPABASE_SECRET_KEY` (no `DATABASE_URL`). The secret key bypasses Row Level Security: it lives only in `backend/.env` and is never sent to the frontend. The frontend never talks to Supabase directly, so the publishable key is not used.
+- **Multi-step writes** (e.g. a sale: insert sale + items, reduce stock, log stock movement) must be atomic: write them as Postgres functions in a migration and call them with `supabase.rpc()`. Reports that need joins/aggregates also go in SQL views or functions.
+- **Schema changes** go through SQL migrations (applied via the Supabase connector or dashboard), never ad-hoc table edits.
 - **Auth:** admin email + password; JWT in httpOnly cookies; bcrypt hashing.
 - **Money:** store amounts as integer cents (or `NUMERIC`), never floats.
 
@@ -91,7 +93,7 @@ web_ruby_store/
 - Validate every request body/params/query (e.g. `zod` or `express-validator`).
 - Central error-handling middleware; use `async` handlers with errors forwarded to `next(err)`.
 - Return consistent JSON: `{ data }` on success, `{ error: { message, code } }` on failure, with correct HTTP status codes.
-- Security baseline: `helmet`, `cors` with an explicit origin allowlist, rate limiting on auth routes, hashed passwords (`bcrypt`), parameterized queries only.
+- Security baseline: `helmet`, `cors` with an explicit origin allowlist, rate limiting on auth routes, hashed passwords (`bcrypt`), all DB access through the Supabase client or `rpc()` (never string-built SQL).
 - Never log passwords, tokens, or full `process.env`.
 - REST naming: plural nouns, e.g. `GET /api/products`, `POST /api/orders`.
 
@@ -117,7 +119,7 @@ web_ruby_store/
 | Backend | Node.js 22+, Express 5, REST API design, middleware |
 | Validation | zod / express-validator |
 | Auth | JWT (httpOnly cookies), bcrypt password hashing, protected routes |
-| Database | PostgreSQL hosted on Supabase, accessed through the models layer with parameterized queries |
+| Database | Supabase (Postgres) via `@supabase/supabase-js` in the models layer; Postgres functions + `rpc()` for atomic operations |
 | Security | helmet, CORS, rate limiting, input sanitization, secrets via env vars only |
 | Testing | Vitest, React Testing Library, Supertest |
 | Tooling | npm, oxlint, Prettier, `node --watch` (backend dev reload) |
